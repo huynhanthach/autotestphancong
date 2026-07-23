@@ -1,0 +1,166 @@
+
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.Keys;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Properties;
+
+/**
+ * @className: CRUD_Academic_Degree_Rank_Test
+ * @description: Kịch bản kiểm thử tự động toàn bộ quy trình:
+ * - Khởi tạo trình duyệt và xử lý xác thực đăng nhập (nếu hết session).
+ * - Điều hướng tới trang quản lý.
+ * - Bấm nút bút chì mở form chỉnh sửa.
+ * - Nhập số 666 vào ô đơn giá/thông tin.
+ * - Bấm nút Lưu để lưu dữ liệu.
+ * - Thực hiện lệnh in trang (Ctrl + P).
+ * - Bấm nút xóa (thùng rác) bản ghi.
+ */
+public class dongiavaheso {
+
+    private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        
+        // =================================================================
+        // BƯỚC 1: KHỞI TẠO MÔI TRƯỜNG & THIẾT LẬP CHROME PROFILE
+        // =================================================================
+        loadConfig();
+        
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+        
+        // Cấu hình thư mục chứa profile độc lập của trình duyệt để lưu session/cookie
+        String userProfilePath = "C:\\Chrome\\ChromeAutomation";
+        options.addArguments("--user-data-dir=" + userProfilePath);
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        
+        // Khởi tạo bộ Actions toàn cục để điều hướng tọa độ và phím tắt
+        Actions actions = new Actions(driver);
+
+        // Biến lưu trữ từ khóa dòng dữ liệu cần thao tác
+        String targetRankCode = "TA2"; // Hoặc thay đổi thành mã/tên dòng bạn muốn test trên giao diện
+
+        try {
+            // =================================================================
+            // GIAI ĐOẠN 1: TRUY CẬP TRANG LOGIN & XỬ LÝ XÁC THỰC TÀI KHOẢN
+            // =================================================================
+            System.out.println("[INFO] Kiểm tra trạng thái xác thực tại cổng đăng nhập...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+            Thread.sleep(3000); 
+
+            // Kiểm tra nếu hệ thống chưa lưu phiên (vẫn dừng ở trang Login)
+            if (driver.getCurrentUrl().contains("Login")) {
+                System.out.println("[WARNING] Phiên làm việc trống hoặc đã hết hạn. Khởi chạy tiến trình đăng nhập...");
+                
+                // Click nút Đăng nhập màu cam
+                WebElement orangeLoginBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Đăng nhập')] | //a[contains(.,'Đăng nhập')] | //*[contains(@class,'btn') and contains(text(),'Đăng nhập')]"
+                )));
+                orangeLoginBtn.click();
+                System.out.println("[SUCCESS] Đã click nút Đăng nhập màu cam. Chuyển tiếp tới trang Microsoft...");
+
+                // Chờ hệ thống đăng nhập thành công và đẩy về trang chủ của hệ thống
+                wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("login")));
+                System.out.println("[SUCCESS] Đăng nhập và tạo Session thành công.");
+            } else {
+                System.out.println("[SUCCESS] Trình duyệt đã nhận diện Session hoạt động. Bỏ qua bước đăng nhập.");
+            }
+
+            // =================================================================
+            // GIAI ĐOẠN 2: CHUYỂN HƯỚNG SANG PHÂN HỆ QUẢN LÝ
+            // =================================================================
+            System.out.println("[INFO] Điều hướng tới trang Quản lý đơn giá & hệ số...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/PriceCoefficient");
+            Thread.sleep(3000); 
+
+            // =================================================================
+            // GIAI ĐOẠN 3: THỰC THI SỬA, NHẬP 666, LƯU, IN VÀ XÓA BẢN GHI
+            // =================================================================
+            System.out.println("[INFO] Bắt đầu thực thi các bước thao tác trên giao diện...");
+
+            // 1. Bấm nút bút chì để mở form chỉnh sửa (tìm theo dòng chứa dữ liệu hoặc lấy nút sửa đầu tiên)
+            WebElement editButton = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//tr[contains(.,'" + targetRankCode + "')]//button[contains(@class,'btn-success') or contains(@class,'edit') or .//i[contains(@class,'fa-edit') or contains(@class,'fa-pen')]] | //tr[1]//button[contains(@class,'btn-success') or .//i[contains(@class,'fa-edit')]]"
+            )));
+            editButton.click();
+            System.out.println("[SUCCESS] Đã bấm nút bút chì mở form chỉnh sửa.");
+            Thread.sleep(1500); // Chờ popup form hiện lên hoàn toàn
+
+            // 2. Nhập số 666 vào ô Đơn giá
+            WebElement priceInput = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//div[contains(@class,'modal')]//input[@type='text' or @type='number' or contains(@class,'form-control') and not(@readonly)]"
+            )));
+            priceInput.clear();
+            priceInput.sendKeys("666");
+            System.out.println("[SUCCESS] Đã nhập giá trị '666' vào form.");
+            Thread.sleep(1000);
+
+            // 3. Bấm nút Lưu (nút màu tím trong popup)
+            WebElement saveButton = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//div[contains(@class,'modal')]//button[contains(.,'Lưu') or contains(@class,'btn-primary')]"
+            )));
+            saveButton.click();
+            System.out.println("[SUCCESS] Đã bấm nút Lưu.");
+            Thread.sleep(2000); // Chờ hệ thống cập nhật và đóng popup
+
+            // 4. In trang hiện tại (Mô phỏng tổ hợp phím Ctrl + P để mở hộp thoại in)
+            System.out.println("[INFO] Đang thực hiện lệnh in trang (Ctrl + P)...");
+            actions.keyDown(Keys.CONTROL).sendKeys("p").keyUp(Keys.CONTROL).perform();
+            Thread.sleep(3000); // Chờ cửa sổ Print hiển thị
+
+            // Gửi phím ESC để tắt hộp thoại Print nhằm giải phóng focus cho trình duyệt chạy bước tiếp theo
+            actions.sendKeys(Keys.ESCAPE).perform();
+            Thread.sleep(1000);
+
+            // 5. Bấm nút Xóa (biểu tượng thùng rác màu đỏ)
+            WebElement deleteButton = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//tr[contains(.,'" + targetRankCode + "')]//button[contains(@class,'btn-danger') or contains(@class,'delete') or .//i[contains(@class,'fa-trash')]] | //tr[1]//button[contains(@class,'btn-danger')]"
+            )));
+            deleteButton.click();
+            System.out.println("[SUCCESS] Đã bấm nút Xóa.");
+            
+            // Xử lý hộp thoại xác nhận xóa phụ (nếu có popup Yes/OK xuất hiện)
+            try {
+                WebElement confirmDeleteBtn = shortWait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Đồng ý') or contains(.,'Xác nhận') or contains(.,'OK') or contains(@class,'swal2-confirm')]"
+                )));
+                confirmDeleteBtn.click();
+                System.out.println("[SUCCESS] Đã xác nhận xóa bản ghi thành công.");
+            } catch (Exception e) {
+                System.out.println("[INFO] Không phát hiện popup xác nhận phụ, hệ thống có thể đã xóa trực tiếp.");
+            }
+
+            Thread.sleep(3000);
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Đã xảy ra lỗi trong quá trình thực thi kịch bản: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            // Đóng trình duyệt sau khi hoàn tất kịch bản (có thể uncomment nếu muốn tự động tắt)
+            // driver.quit();
+        }
+    }
+
+    private static void loadConfig() {
+        // Phương thức đọc file cấu hình tùy chỉnh của dự án
+    }
+}

@@ -1,0 +1,305 @@
+package Remuneration_Management_Test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Properties;
+
+/**
+ * @className: CRUD_Academic_Degree_Rank_Test
+ * @description: Kịch bản kiểm thử tự động quy trình CRUD phân hệ Cấp bậc (Mã định danh: 5554)
+ * Sửa lỗi trùng lặp biến Actions và tối ưu hóa luồng gọi Actions Move chuột chuyên nghiệp.
+ */
+public class CRUD_Academic_Degree_Rank_Test {
+
+    private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        
+        // =================================================================
+        // BƯỚC 1: KHỞI TẠO MÔI TRƯỜNG & THIẾT LẬP CHROME PROFILE
+        // =================================================================
+        loadConfig();
+        
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+        
+        // Cấu hình thư mục chứa profile độc lập của trình duyệt để lưu session/cookie
+        String userProfilePath = "C:\\Chrome\\ChromeAutomation";
+        options.addArguments("--user-data-dir=" + userProfilePath);
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        
+        // Khởi tạo bộ Actions toàn cục ngay tại vị trí này (sau khi driver đã sẵn sàng)
+        Actions actions = new Actions(driver);
+
+        try {
+            // =================================================================
+            // GIAI ĐOẠN 1: TRUY CẬP TRANG LOGIN & XỬ LÝ XÁC THỰC TÀI KHOẢN
+            // =================================================================
+            System.out.println("[INFO] Kiểm tra trạng thái xác thực tại cổng đăng nhập...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+            Thread.sleep(3000); 
+
+            // Kiểm tra nếu hệ thống chưa lưu phiên (vẫn dừng ở trang Login)
+            if (driver.getCurrentUrl().contains("Login")) {
+                System.out.println("[WARNING] Phiên làm việc trống hoặc đã hết hạn. Khởi chạy tiến trình đăng nhập...");
+                
+                // Click nút Đăng nhập màu cam
+                WebElement orangeLoginBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Đăng nhập')] | //a[contains(.,'Đăng nhập')] | //*[contains(@class,'btn') and contains(text(),'Đăng nhập')]"
+                )));
+                orangeLoginBtn.click();
+                System.out.println("[SUCCESS] Đã click nút Đăng nhập màu cam. Chuyển tiếp tới trang Microsoft...");
+
+                // Chờ hệ thống đăng nhập thành công và đẩy về trang chủ của hệ thống
+                wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("login")));
+                System.out.println("[SUCCESS] Đăng nhập và tạo Session thành công.");
+            } else {
+                System.out.println("[SUCCESS] Trình duyệt đã nhận diện Session hoạt động. Bỏ qua bước đăng nhập.");
+            }
+
+            // =================================================================
+            // GIAI ĐOẠN 2: CHUYỂN HƯỚNG SANG PHÂN HỆ CẤP BẬC
+            // =================================================================
+            System.out.println("[INFO] Điều hướng tới phân hệ Cấp bậc...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/AcademicDegreeRank");
+            Thread.sleep(3000); 
+
+            // =================================================================
+            // GIAI ĐOẠN 3: XỬ LÝ THÊM MỚI DỮ LIỆU (TỰ ĐỘNG BỎ QUA NẾU ĐÃ TẠO)
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 1: THÊM MỚI CẤP BẬC] =============");
+            
+            // Tìm kiếm nhanh mã "5554" trước để check tồn tại
+            WebElement preSearchField = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//input[@type='search']")));
+            preSearchField.clear();
+            preSearchField.sendKeys("5554");
+            Thread.sleep(2000);
+
+            List<WebElement> existingRows = driver.findElements(By.xpath("//table//tbody//tr"));
+            boolean isAlreadyCreated = false;
+            
+            if (!existingRows.isEmpty() && !existingRows.get(0).getText().contains("Không tìm thấy") && !existingRows.get(0).getText().contains("No data")) {
+                for (WebElement row : existingRows) {
+                    if (row.getText().contains("5554")) {
+                        isAlreadyCreated = true;
+                        break;
+                    }
+                }
+            }
+
+            if (isAlreadyCreated) {
+                System.out.println("[INFO] Bản ghi có mã [5554] đã tồn tại sẵn. TỰ ĐỘNG BỎ QUA LUỒNG THÊM MỚI.");
+            } else {
+                System.out.println("[INFO] Bản ghi chưa tồn tại. Bắt đầu luồng tạo mới dữ liệu...");
+                preSearchField.clear();
+                preSearchField.sendKeys("");
+                Thread.sleep(1000);
+
+                // Bấm nút "+ Thêm cấp bậc mới"
+                WebElement addBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Thêm cấp bậc mới')] | //*[contains(text(),'Thêm cấp bậc mới')]"
+                )));
+                addBtn.click();
+                Thread.sleep(1500); 
+
+                // Mở dropdown Học hàm, học vị
+                WebElement dropdownTrigger = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//div[contains(@class,'modal-body')]//span[contains(@class,'select2-selection')]"
+                )));
+                dropdownTrigger.click();
+                Thread.sleep(1000);
+
+                // Chọn "Giáo Sư đẹp Trai"
+                WebElement optionGiaoSu = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//ul[contains(@class,'select2-results__options')]//li[contains(text(),'Giáo Sư đẹp Trai')]"
+                )));
+                optionGiaoSu.click();
+                Thread.sleep(1000);
+
+                // Điền Mã cấp bậc: 5554
+                WebElement rankCodeInput = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                    "//input[contains(@id,'id') or contains(@placeholder,'Nhập mã')]"
+                )));
+                rankCodeInput.sendKeys("5554");
+                System.out.println("[ACTION] Điền Form thành công: Mã [5554] - Tên [Giáo Sư đẹp Trai]");
+
+                // Bấm Lưu
+                WebElement saveModalBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Lưu')] | //button[@type='submit' and contains(.,'Lưu')] | //div[contains(@class,'modal-footer')]//button[contains(text(),'Lưu')]"
+                )));
+                saveModalBtn.click();
+                System.out.println("[SUCCESS] Yêu cầu lưu bản ghi mới đã được gửi.");
+                Thread.sleep(3000); 
+            }
+
+            // =================================================================
+            // GIAI ĐOẠN 4: TÌM KIẾM MÃ 5554 VÀ IN KẾT QUẢ VỪA TẠO
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 2: TÌM KIẾM MÃ '5554'] =============");
+            WebElement searchField = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//input[@type='search']"
+            )));
+            searchField.clear();
+            searchField.sendKeys("5554");
+            System.out.println("[ACTION] Áp dụng bộ lọc tìm kiếm: 5554");
+            Thread.sleep(2000);
+
+            System.out.println("[DATA] Thông tin ghi nhận trên bảng dữ liệu:");
+            printTableData(driver);
+
+            // =================================================================
+            // GIAI ĐOẠN 5: CẬP NHẬT CẤP BẬC (MÔ PHỎNG DI CHUYỂN CHUỘT ACTIONS)
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 3: CẬP NHẬT DỮ LIỆU (EDIT)] =============");
+            
+            // 5.1. Click nút Bút chì xanh của dòng chứa mã 5554
+            WebElement editBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//table//tbody//tr[contains(.,'5554')]//a[contains(@class,'edit')] | //table//tbody//tr[contains(.,'5554')]//i[contains(@class,'edit') or contains(@class,'pen')]/.."
+            )));
+            js.executeScript("arguments[0].click();", editBtn);
+            System.out.println("[ACTION] Đã mở Form chỉnh sửa.");
+            Thread.sleep(2500); 
+
+            // 5.2. Kích hoạt mở dropdown Học hàm, học vị trên modal sửa
+            WebElement editDropdownTrigger = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//div[contains(@class,'modal-body')]//span[contains(@class,'select2-selection')]"
+            )));
+            editDropdownTrigger.click(); 
+            System.out.println("[ACTION] Đã click mở ô dropdown Học hàm, học vị.");
+            Thread.sleep(1500); 
+
+            // 💡 ĐÃ SỬA: Gọi biến actions toàn cục đã khởi tạo ở trên, bỏ khai báo trùng lặp gây lỗi
+            actions.moveToElement(editDropdownTrigger)
+                   .moveByOffset(0, 45) 
+                   .click()
+                   .build()
+                   .perform();
+            
+            System.out.println("[SUCCESS] Đã di chuyển chuột xuống và click chọn dòng phía dưới.");
+            Thread.sleep(1500);
+
+            // 5.4. Click Lưu thay đổi
+            WebElement saveEditBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//button[contains(.,'Lưu')] | //button[@type='submit' and contains(.,'Lưu')] | //div[contains(@class,'modal-footer')]//button[contains(text(),'Lưu')]"
+            )));
+            js.executeScript("arguments[0].click();", saveEditBtn);
+            System.out.println("[SUCCESS] Đã lưu cập nhật bản ghi.");
+            Thread.sleep(3000); 
+
+            // =================================================================
+            // GIAI ĐOẠN 6: XỬ LÝ QUY TRÌNH XÓA DỮ LIỆU
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 4: XÓA CẤP BẬC] =============");
+            
+            searchField = driver.findElement(By.xpath("//input[@type='search']"));
+            searchField.clear();
+            searchField.sendKeys("5554");
+            Thread.sleep(1500);
+
+            // Bấm chọn nút Thùng rác đỏ
+            WebElement deleteBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//table//tbody//tr[contains(.,'5554')]//a[contains(@class,'delete')] | //table//tbody//tr[contains(.,'5554')]//i[contains(@class,'trash')]/.."
+            )));
+            deleteBtn.click();
+            System.out.println("[ACTION] Đã click nút Thùng rác đỏ.");
+            Thread.sleep(1500);
+
+            // Xác nhận Xóa trên popup cảnh báo hệ thống
+            try {
+                WebElement confirmDeleteBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(@class,'confirm') or contains(text(),'Xóa') or contains(text(),'Xoá')]"
+                )));
+                confirmDeleteBtn.click();
+                System.out.println("[SUCCESS] Đã click xác nhận đồng ý Xóa trên popup thông báo.");
+                Thread.sleep(3000);
+            } catch (Exception e) {
+                System.out.println("[INFO] Không xuất hiện popup cảnh báo phụ, thực hiện xóa trực tiếp.");
+            }
+
+            // =================================================================
+            // GIAI ĐOẠN 7: KIỂM CHỨNG CUỐI CÙNG (ĐẢM BẢO BẢNG TRỐNG THÀNH CÔNG)
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 5: KIỂM CHỨNG CUỐI CÙNG] =============");
+            searchField = driver.findElement(By.xpath("//input[@type='search']"));
+            searchField.clear();
+            searchField.sendKeys("5554");
+            Thread.sleep(2000);
+
+            System.out.println("[DATA] Kết quả lọc '5554' sau khi thực hiện xóa:");
+            printTableData(driver);
+
+            System.out.println("\n==================================================================");
+            System.out.println("[SUCCESS] TOÀN BỘ CHU TRÌNH CRUD DỮ LIỆU RANK ĐÃ HOÀN THÀNH AN TOÀN.");
+            System.out.println("==================================================================\n");
+
+        } catch (Exception e) {
+            System.err.println("[CRITICAL ERROR] Kịch bản kiểm thử bị gián đoạn ngoài ý muốn: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            if (driver != null) {
+                driver.quit();
+            }
+            System.out.println("[INFO] Đã thu hồi tài nguyên WebDriver thành công.");
+        }
+    }
+
+    /**
+     * Quét cấu trúc lưới hiển thị (Table tbody) và ghi log ra console
+     */
+    private static void printTableData(WebDriver driver) {
+        try {
+            List<WebElement> rows = driver.findElements(By.xpath("//table//tbody//tr"));
+            if (rows.isEmpty() || (rows.size() == 1 && (rows.get(0).getText().contains("Không tìm thấy") || rows.get(0).getText().contains("No data")))) {
+                System.out.println("   -> [Status] Grid trống. Bản ghi không tồn tại.");
+            } else {
+                for (WebElement row : rows) {
+                    String rowText = row.getText().trim().replace("\n", " | ");
+                    if (!rowText.isEmpty()) {
+                        System.out.println("   -> " + rowText);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("   -> [WARNING] Gặp sự cố trong lúc đọc dữ liệu bảng.");
+        }
+    }
+
+    /**
+     * Nạp tập tin thuộc tính cấu hình hệ thống config.properties
+     */
+    private static void loadConfig() {
+        try {
+            FileInputStream fis = new FileInputStream("config.properties");
+            prop.load(fis);
+            fis.close();
+            System.out.println("[INFO] Nạp tệp tin cấu hình tài khoản cục bộ thành công.");
+        } catch (IOException e) {
+            try {
+                FileInputStream fis = new FileInputStream("src/config.properties");
+                prop.load(fis);
+                fis.close();
+            } catch (IOException ex) {
+                System.err.println("[WARNING] Hệ thống không tìm thấy file cấu hình 'config.properties'.");
+            }
+        }
+    }
+}

@@ -1,0 +1,183 @@
+package Term_Management_Test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Properties;
+
+/**
+ * Lớp kiểm thử tự động chức năng Tìm kiếm và Cập nhật Học kỳ (Search & Update Term)
+ * tích hợp bộ xử lý logic biên (Boundary Logic) tăng/giảm giá trị động cho toàn bộ các trường.
+ */
+public class Nega_Update {
+
+	private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        
+        // =================================================================
+        // BƯỚC 1: KHỞI TẠO MÔI TRƯỜNG & THIẾT LẬP CHROME PROFILE
+        // =================================================================
+        loadConfig();
+        
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+        
+        // Cấu hình thư mục chứa profile độc lập của trình duyệt để lưu session/cookie
+        String userProfilePath = "C:\\Chrome\\ChromeAutomation";
+        options.addArguments("--user-data-dir=" + userProfilePath);
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        
+        // Khởi tạo bộ Actions toàn cục để điều hướng tọa độ chuột
+        Actions actions = new Actions(driver);
+
+        // Biến lưu trữ mã cấp bậc sẽ được kiểm thử xuyên suốt luồng (Mặc định ban đầu là 5554)
+        String targetRankCode = "5554";
+
+        try {
+            // =================================================================
+            // GIAI ĐOẠN 1: TRUY CẬP TRANG LOGIN & XỬ LÝ XÁC THỰC TÀI KHOẢN
+            // =================================================================
+            System.out.println("[INFO] Kiểm tra trạng thái xác thực tại cổng đăng nhập...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+            Thread.sleep(3000); 
+
+            // Kiểm tra nếu hệ thống chưa lưu phiên (vẫn dừng ở trang Login)
+            if (driver.getCurrentUrl().contains("Login")) {
+                System.out.println("[WARNING] Phiên làm việc trống hoặc đã hết hạn. Khởi chạy tiến trình đăng nhập...");
+                
+                // Click nút Đăng nhập màu cam
+                WebElement orangeLoginBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Đăng nhập')] | //a[contains(.,'Đăng nhập')] | //*[contains(@class,'btn') and contains(text(),'Đăng nhập')]"
+                )));
+                orangeLoginBtn.click();
+                System.out.println("[SUCCESS] Đã click nút Đăng nhập màu cam. Chuyển tiếp tới trang Microsoft...");
+
+                // Chờ hệ thống đăng nhập thành công và đẩy về trang chủ của hệ thống
+                wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("login")));
+                System.out.println("[SUCCESS] Đăng nhập và tạo Session thành công.");
+            } else {
+                System.out.println("[SUCCESS] Trình duyệt đã nhận diện Session hoạt động. Bỏ qua bước đăng nhập.");
+            }
+            // =================================================================
+            // PHASE 2: ĐIỀU HƯỚNG VÀ TÌM KIẾM HỌC KỲ "777"
+            // =================================================================
+            System.out.println("[INFO] Điều hướng tới phân hệ Học kỳ.");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Term");
+            
+            WebElement searchInput = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//input[@type='search' or contains(@placeholder, 'Tìm kiếm')]")
+            ));
+            searchInput.clear();
+            searchInput.sendKeys("777");
+            Thread.sleep(2000); 
+
+            WebElement editButton = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//table[contains(@class, 'table')]//tbody//tr[contains(., '777')]//a[contains(@class, 'edit')] | //table[contains(@class, 'table')]//tbody//tr[contains(., '777')]//*[contains(@class, 'fa-edit')]/..")
+            ));
+            editButton.click();
+            System.out.println("[INFO] Đã mở Form chỉnh sửa học kỳ 777.");
+
+            // Chờ biểu mẫu nạp xong dữ liệu công khai trên màn hình
+            WebElement termForm = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("term-form")));
+            Thread.sleep(1500);
+
+            // =================================================================
+            // PHASE 3: XỬ LÝ LOGIC ĐỘNG DỰA TRÊN NGƯỠNG BIÊN (MIN / MAX)
+            // =================================================================
+            System.out.println("[INFO] Thực hiện tính toán logic tăng giảm giá trị động.");
+
+            // 1. XỬ LÝ NĂM BẮT ĐẦU (Min: 2017 | Max: 2037)
+            WebElement startYearContainer = termForm.findElement(By.id("select2-start_year-container"));
+            int currentStartYear = Integer.parseInt(startYearContainer.getText().trim());
+            int newStartYear = (currentStartYear == 2037) ? currentStartYear - 1 : currentStartYear + 1;
+            js.executeScript("var s = document.getElementById('start_year'); s.value = arguments[0]; s.dispatchEvent(new Event('change'));", String.valueOf(newStartYear));
+            System.out.println("[UPDATE] Năm bắt đầu: " + currentStartYear + " -> " + newStartYear);
+
+            // 2. XỬ LÝ NĂM KẾT THÚC (Min: 2020 | Max: 2040)
+            WebElement endYearContainer = termForm.findElement(By.id("select2-end_year-container"));
+            int currentEndYear = Integer.parseInt(endYearContainer.getText().trim());
+            int newEndYear = (currentEndYear == 2040) ? currentEndYear - 1 : currentEndYear + 1;
+            js.executeScript("var s = document.getElementById('end_year'); s.value = arguments[0]; s.dispatchEvent(new Event('change'));", String.valueOf(newEndYear));
+            System.out.println("[UPDATE] Năm kết thúc: " + currentEndYear + " -> " + newEndYear);
+
+            // 3. XỬ LÝ TUẦN BẮT ĐẦU (Min: 1 | Max: 52)
+            WebElement startWeekInput = termForm.findElement(By.id("start_week"));
+            int currentWeek = Integer.parseInt(startWeekInput.getAttribute("value").trim());
+            int newWeek = (currentWeek == 52) ? currentWeek - 1 : (currentWeek == 1) ? currentWeek + 1 : currentWeek + 1;
+            startWeekInput.clear();
+            startWeekInput.sendKeys(String.valueOf(newWeek));
+            System.out.println("[UPDATE] Tuần bắt đầu: " + currentWeek + " -> " + newWeek);
+
+            // 4. XỬ LÝ TIẾT TỐI ĐA (Min: 1 | Max: 15)
+            WebElement maxLessonInput = termForm.findElement(By.id("max_lesson"));
+            int currentLesson = Integer.parseInt(maxLessonInput.getAttribute("value").trim());
+            int newLesson = (currentLesson == 15) ? currentLesson - 1 : (currentLesson == 1) ? currentLesson + 1 : currentLesson + 1;
+            maxLessonInput.clear();
+            maxLessonInput.sendKeys(String.valueOf(newLesson));
+            System.out.println("[UPDATE] Tiết tối đa: " + currentLesson + " -> " + newLesson);
+
+            // 5. XỬ LÝ LỚP TỐI ĐA (Min: 1 | Max: 100)
+            WebElement maxClassInput = termForm.findElement(By.id("max_class"));
+            int currentClass = Integer.parseInt(maxClassInput.getAttribute("value").trim());
+            int newClass = (currentClass == 30) ? currentClass - 1 : (currentClass == 1) ? currentClass + 1 : currentClass + 1;
+            maxClassInput.clear();
+            maxClassInput.sendKeys(String.valueOf(newClass));
+            System.out.println("[UPDATE] Lớp tối đa: " + currentClass + " -> " + newClass);
+
+            Thread.sleep(2000); 
+
+            // =================================================================
+            // PHASE 4: LƯU VÀ HOÀN TẤT KIỂM THỬ
+            // =================================================================
+            WebElement saveButton = termForm.findElement(By.xpath(".//button[@type='submit' and contains(.,'Lưu')]"));
+            js.executeScript("arguments[0].click();", saveButton);
+            System.out.println("[INFO] Đã nhấn nút Lưu thay đổi dữ liệu học kỳ.");
+
+            // Chờ phản hồi toast báo thành công từ hệ thống
+            WebElement toastMessage = wait.until(ExpectedConditions.visibilityOfElementLocated(By.className("toast-success")));
+            System.out.println("[SUCCESS] Kịch bản hoàn tất! Hệ thống báo: " + toastMessage.getText());
+            Thread.sleep(3000);
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Có lỗi xảy ra: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            driver.quit();
+            System.out.println("[INFO] Đã giải phóng WebDriver.");
+        }
+    }
+
+    private static void loadConfig() {
+        try {
+            FileInputStream fis = new FileInputStream("config.properties");
+            prop.load(fis);
+            fis.close();
+        } catch (IOException e) {
+            try {
+                FileInputStream fis = new FileInputStream("src/config.properties");
+                prop.load(fis);
+                fis.close();
+            } catch (IOException ex) {
+                System.err.println("[ERROR] Không tìm thấy file config.properties.");
+            }
+        }
+    }
+}

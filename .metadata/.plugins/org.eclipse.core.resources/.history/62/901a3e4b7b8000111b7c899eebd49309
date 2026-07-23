@@ -1,0 +1,82 @@
+package User_Management_Test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.Keys;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+
+public class Delete_Term_Constraint_NegativeTest {
+
+    public static void main(String[] args) {
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true);
+        options.addArguments("--remote-allow-origins=*");
+        options.addArguments("--user-data-dir=C:\\Chrome\\ChromeAutomation");
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+
+        try {
+            // 1. Điều hướng trực tiếp đến trang Quản lý học kỳ
+            System.out.println("[INFO] Điều hướng tới phân hệ Quản lý học kỳ...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Term");
+            Thread.sleep(2000);
+
+            // 2. Tìm kiếm học kỳ "999"
+            System.out.println("[INFO] Đang tìm kiếm học kỳ '999'...");
+            WebElement searchField = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//input[@type='search' or contains(@class,'form-control-sm') or @placeholder='Nhập tìm kiếm...']")
+            ));
+            searchField.clear();
+            searchField.sendKeys("999");
+            searchField.sendKeys(Keys.ENTER);
+            Thread.sleep(1500); // Chờ bảng dữ liệu lọc ra dòng 999
+
+            // 3. Click vào nút xóa màu đỏ của học kỳ 999
+            System.out.println("[INFO] Click nút xóa học kỳ '999'...");
+            WebElement deleteBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//table//tbody/tr[contains(.,'999')]//a[contains(@class,'btn-outline-danger')] | //table//tbody/tr[contains(.,'999')]//i[contains(@class,'trash')]")
+            ));
+            deleteBtn.click();
+
+            // 4. Xác nhận đồng ý xóa trên Popup thứ nhất ("Bạn có chắc muốn xoá học kỳ này?")
+            System.out.println("[INFO] Đang xác nhận xóa trên popup cảnh báo đầu tiên...");
+            WebElement confirmDeleteBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(@class,'confirm') and text()='Xoá'] | //button[contains(text(),'Xoá')]")
+            ));
+            confirmDeleteBtn.click();
+            Thread.sleep(1500); // Chờ popup thông báo lỗi xuất hiện
+
+            // 5. Bắt lấy thông điệp chặn xóa từ hệ thống và in ra màn hình Console
+            WebElement errorMsgElement = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//div[contains(@class,'showSweetAlert')]//p | //div[contains(@class,'swal2-html-container')] | //*[contains(text(),'Không thể xoá do học kỳ này đã có dữ liệu!')]")
+            ));
+            String errorMessage = errorMsgElement.getText().trim();
+            System.out.println("\n==================================================");
+            System.out.println("[HỆ THỐNG PHẢN HỒI]: " + errorMessage);
+            System.out.println("==================================================\n");
+
+            // 6. Click nút "OK" trên popup thông báo lỗi để hoàn tất kịch bản test an toàn
+            WebElement okBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(@class,'confirm') and text()='OK'] | //button[text()='OK']")
+            ));
+            okBtn.click();
+            System.out.println("[SUCCESS] Đã click OK đóng popup cảnh báo thành công. Luồng test Negative hoạt động đúng kỳ vọng.");
+            Thread.sleep(2000);
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Có lỗi xảy ra trong quá trình kiểm thử: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            driver.quit();
+            System.out.println("[INFO] Giải phóng tài nguyên Driver.");
+        }
+    }
+}

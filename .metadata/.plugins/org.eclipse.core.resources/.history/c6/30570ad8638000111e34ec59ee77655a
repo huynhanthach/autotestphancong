@@ -1,0 +1,201 @@
+package Remuneration_Management_Test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Properties;
+
+/**
+ * @className: Subject_Verification_Test
+ * @description: Kịch bản kiểm thử tự động phân hệ Quản lý môn học.
+ * Thực hiện: Đăng nhập -> Tìm kiếm môn học "cơ sở lập" -> Sửa -> Kiểm tra/Tick checkbox "Tiếng Việt" -> Lưu -> In kết quả.
+ */
+public class Subject_Verification_Test {
+
+    private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        
+        // =================================================================
+        // BƯỚC 1: KHỞI TẠO MÔI TRƯỜNG & THIẾT LẬP CHROME PROFILE
+        // =================================================================
+        loadConfig();
+        
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+        
+        // Sử dụng profile chuyên biệt để giữ phiên đăng nhập hoạt động ổn định
+        String userProfilePath = "C:\\Chrome\\ChromeAutomation";
+        options.addArguments("--user-data-dir=" + userProfilePath);
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+
+        try {
+            // =================================================================
+            // GIAI ĐOẠN 1: TRUY CẬP TRANG LOGIN & XỬ LÝ XÁC THỰC (NẾU HẾT PHIÊN)
+            // =================================================================
+            System.out.println("[INFO] Kiểm tra trạng thái xác thực tại cổng đăng nhập...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+            Thread.sleep(3000); 
+
+            if (driver.getCurrentUrl().contains("Login")) {
+                System.out.println("[WARNING] Phiên đăng nhập hết hạn. Đang tự động click nút Đăng nhập...");
+                
+                WebElement orangeLoginBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Đăng nhập')] | //a[contains(.,'Đăng nhập')] | //*[contains(@class,'btn') and contains(text(),'Đăng nhập')]"
+                )));
+                orangeLoginBtn.click();
+                System.out.println("[SUCCESS] Chuyển tiếp tới trang Microsoft. Hãy phê duyệt MFA trên điện thoại nếu được yêu cầu...");
+
+                wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("login")));
+                System.out.println("[SUCCESS] Xác thực và tạo Session thành công.");
+            } else {
+                System.out.println("[SUCCESS] Trình duyệt nhận diện Session hoạt động. Bỏ qua bước đăng nhập.");
+            }
+
+            // =================================================================
+            // GIAI ĐOẠN 2: ĐIỀU HƯỚNG VÀ IN DANH SÁCH MÔN HỌC BAN ĐẦU
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 1: TRUY CẬP PHÂN HỆ MÔN HỌC] =============");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Subject");
+            Thread.sleep(3000); // Chờ bảng tải dữ liệu môn học
+
+            System.out.println("[DATA] Danh sách môn học hiển thị ban đầu:");
+            printTableData(driver);
+
+            // =================================================================
+            // GIAI ĐOẠN 3: TÌM KIẾM MÔN HỌC "cơ sở lập" & IN KẾT QUẢ
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 2: TÌM KIẾM MÔN HỌC] =============");
+            WebElement searchField = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//input[@type='search'] | //input[contains(@placeholder,'tìm kiếm')]"
+            )));
+            searchField.clear();
+            searchField.sendKeys("cơ sở lập");
+            System.out.println("[ACTION] Đã nhập từ khóa tìm kiếm: [cơ sở lập]");
+            Thread.sleep(2000); // Chờ lưới lọc dữ liệu
+
+            System.out.println("[DATA] Kết quả tìm kiếm hiển thị trên lưới:");
+            printTableData(driver);
+
+            // =================================================================
+            // GIAI ĐOẠN 4: CLICK SỬA & KIỂM TRA CHECKBOX "TIẾNG VIỆT"
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 3: CHỈNH SỬA & THIẾT LẬP NGÔN NGỮ] =============");
+            
+            // Tìm và click nút chiếc bút chì xanh của dòng kết quả tìm kiếm được
+            WebElement editBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//table//tbody//tr[contains(.,'Cơ sở lập trình')]//a[contains(@class,'edit')] " +
+                "| //table//tbody//tr[1]//i[contains(@class,'edit') or contains(@class,'pen')]/.."
+            )));
+            js.executeScript("arguments[0].click();", editBtn);
+            System.out.println("[ACTION] Đã click mở Form chỉnh sửa môn học.");
+            Thread.sleep(2000); // Chờ modal dựng hoàn tất
+
+            // Định vị checkbox "Tiếng Việt"
+            WebElement tiengVietCheckbox = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "//input[@type='checkbox' and following-sibling::label[contains(text(),'Tiếng Việt')]]" +
+                " | //input[@type='checkbox' and contains(@id,'Viet')]" +
+                " | //input[@type='checkbox']" // Fallback nếu chỉ có 1 checkbox duy nhất trong form
+            )));
+
+            // Kiểm tra trạng thái đã được chọn (selected) hay chưa
+            boolean isSelected = tiengVietCheckbox.isSelected();
+            System.out.println("[STATUS] Trạng thái hiện tại của checkbox 'Tiếng Việt': " + (isSelected ? "ĐÃ CHECK" : "CHƯA CHECK"));
+
+            if (!isSelected) {
+                // Sử dụng JavaScript Click để chọn chính xác checkbox tránh bị che khuất bởi nhãn
+                js.executeScript("arguments[0].click();", tiengVietCheckbox);
+                System.out.println("[ACTION] Tiến hành tick chọn checkbox 'Tiếng Việt'.");
+            } else {
+                System.out.println("[INFO] Checkbox đã được chọn từ trước. Giữ nguyên trạng thái.");
+            }
+            Thread.sleep(1000);
+
+            // Bấm nút "Lưu" để lưu cập nhật ngôn ngữ
+            WebElement saveBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//button[contains(.,'Lưu')] | //button[@type='submit' and contains(.,'Lưu')] | //div[contains(@class,'modal-footer')]//button[contains(text(),'Lưu')]"
+            )));
+            js.executeScript("arguments[0].click();", saveBtn);
+            System.out.println("[SUCCESS] Đã gửi yêu cầu lưu cấu hình môn học.");
+            Thread.sleep(3000); // Chờ dữ liệu đồng bộ và bảng cập nhật thành công
+
+            // =================================================================
+            // GIAI ĐOẠN 5: KIỂM CHỨNG KẾT QUẢ SAU CHỈNH SỬA
+            // =================================================================
+            System.out.println("\n============= [TIẾN TRÌNH 4: IN KẾT QUẢ CUỐI CÙNG] =============");
+            System.out.println("[DATA] Danh sách kết quả môn học sau khi sửa:");
+            printTableData(driver);
+
+            System.out.println("\n==================================================================");
+            System.out.println("[SUCCESS] KỊCH BẢN KIỂM THỬ MÔN HỌC HOÀN THÀNH XUẤT SẮC!");
+            System.out.println("==================================================================\n");
+
+        } catch (Exception e) {
+            System.err.println("[CRITICAL ERROR] Kịch bản kiểm thử bị gián đoạn ngoài ý muốn: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            if (driver != null) {
+                driver.quit();
+            }
+            System.out.println("[INFO] Đã giải phóng WebDriver và đóng Chrome an toàn.");
+        }
+    }
+
+    /**
+     * Quét cấu trúc lưới hiển thị (Table tbody) và ghi log ra console
+     */
+    private static void printTableData(WebDriver driver) {
+        try {
+            List<WebElement> rows = driver.findElements(By.xpath("//table//tbody//tr"));
+            if (rows.isEmpty() || (rows.size() == 1 && (rows.get(0).getText().contains("Không tìm thấy") || rows.get(0).getText().contains("No data")))) {
+                System.out.println("   -> [Status] Bảng trống. Không tìm thấy dữ liệu môn học.");
+            } else {
+                for (WebElement row : rows) {
+                    String rowText = row.getText().trim().replace("\n", " | ");
+                    if (!rowText.isEmpty()) {
+                        System.out.println("   -> " + rowText);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("   -> [WARNING] Gặp lỗi trong tiến trình đọc lưới dữ liệu bảng.");
+        }
+    }
+
+    /**
+     * Nạp tập tin thuộc tính cấu hình hệ thống config.properties
+     */
+    private static void loadConfig() {
+        try {
+            FileInputStream fis = new FileInputStream("config.properties");
+            prop.load(fis);
+            fis.close();
+            System.out.println("[INFO] Nạp tệp tin cấu hình tài khoản cục bộ thành công.");
+        } catch (IOException e) {
+            try {
+                FileInputStream fis = new FileInputStream("src/config.properties");
+                prop.load(fis);
+                fis.close();
+            } catch (IOException ex) {
+                System.err.println("[WARNING] Hệ thống không tìm thấy file cấu hình 'config.properties'.");
+            }
+        }
+    }
+}

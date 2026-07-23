@@ -1,0 +1,155 @@
+package User_Management_Test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+import java.time.Duration;
+import java.util.List;
+
+public class Search_DeleteUser_Test {
+	public static void main(String[] args) {
+		// Cấu hình thông tin tài khoản kiểm thử
+        String username = "thach.2174802010244@vanlanguni.vn"; // Điền tài khoản tại đây
+        String password = "Anthach12@2"; // Điền mật khẩu tại đây    
+
+        // Khởi tạo cấu hình trình duyệt Chrome (Chạy phiên dữ liệu sạch để kiểm thử phân hệ xác thực)
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(60));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+
+        try {
+            // =================================================================
+            // PHASE 1: KIỂM THỬ TÍNH NĂNG ĐĂNG NHẬP (LOGIN VERIFICATION)
+            // =================================================================
+            System.out.println("[INFO] Khởi động tiến trình kiểm thử tính năng Đăng nhập.");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+
+            // 1. Tương tác với cổng điều hướng đăng nhập tài khoản Văn Lang (Hệ thống cổng Microsoft)
+            WebElement vluLoginButton = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//a[contains(@href, 'Challenge')] | //button[contains(., 'Văn Lang')] | //a[contains(., 'Đăng nhập')] | //button[@type='submit']")
+            ));
+            vluLoginButton.click();
+
+            // 2. Nhập thông tin định danh tài khoản (Email)
+            WebElement emailField = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0116")));
+            emailField.sendKeys(username);
+
+            WebElement nextButton = wait.until(ExpectedConditions.elementToBeClickable(By.id("idSIButton9")));
+            nextButton.click();
+            Thread.sleep(2000); // Chờ đồng bộ trạng thái chuyển tiếp giao diện mật khẩu
+
+            // 3. Nhập thông tin xác thực bảo mật (Password)
+            WebElement passwordField = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0118")));
+            passwordField.sendKeys(password);
+
+            WebElement signInButton = wait.until(ExpectedConditions.elementToBeClickable(By.id("idSIButton9")));
+            signInButton.click();
+
+            // 4. Đồng bộ hóa thời gian phản hồi: Chờ xác thực đa yếu tố (MFA via Microsoft Authenticator)
+            System.out.println("[WAIT] Hệ thống đang đợi xác thực Multi-Factor Authentication (MFA) trên thiết bị di động (Thời gian chờ tối đa: 20 giây)...");
+            Thread.sleep(20000); 
+
+            // Kiểm tra và xử lý giao diện duy trì trạng thái đăng nhập (Stay Signed In) nếu xuất hiện
+            try {
+                WebElement staySignedInButton = shortWait.until(ExpectedConditions.elementToBeClickable(By.id("idSIButton9")));
+                staySignedInButton.click();
+                System.out.println("[INFO] Đã xác nhận bỏ qua màn hình Duy trì đăng nhập.");
+            } catch (Exception e) {
+                System.out.println("[INFO] Giao diện Duy trì đăng nhập không xuất hiện.");
+            }
+
+            // Kiểm tra và xử lý điều hướng trung gian của ứng dụng nếu phát sinh
+            try {
+                WebElement finalLoginBtn = shortWait.until(ExpectedConditions.elementToBeClickable(
+                    By.xpath("//a[contains(text(),'Đăng nhập')] | //button[contains(text(),'Đăng nhập')] | //a[contains(@href,'Login')]")
+                ));
+                finalLoginBtn.click();
+            } catch (Exception e) {
+                System.out.println("[INFO] Truy cập trực tiếp Dashboard thành công, không phát sinh giao diện trung gian.");
+            }
+
+            // Kiểm định trạng thái đăng nhập thành công thông qua việc xác minh phần tử thông tin người dùng
+            WebElement userProfileName = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//span[contains(text(),'thach.')] | //*[contains(@class,'user-name')] | //a[contains(@class,'nav-link')]//span")
+            ));
+            System.out.println("[SUCCESS] Đăng nhập thành công. Tài khoản hiện hành: " + userProfileName.getText());
+            Thread.sleep(4000); // Chờ tải hoàn tất toàn bộ tài nguyên trang quản trị chính
+
+            // =================================================================
+            // PHASE 2: ĐIỀU HƯỚNG VÀ THỰC THI TÌM KIẾM BẢN GHI (SEARCH RECORD)
+            // =================================================================
+            System.out.println("[INFO] Điều hướng truy cập trực tiếp phân hệ Quản lý người dùng.");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/User");
+            
+            // 🔴 KHẮC PHỤC: Sử dụng Xpath tuyệt đối bám sát khối chứa chữ "Tìm kiếm:" để né ô Ẩn/Hiện cột
+            WebElement searchInput = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//div[contains(@class,'dataTables_filter')]//input[@type='search'] | //div[@id='tblUser_filter']//input")
+            ));
+            
+            String searchKey = "Jesus";
+            searchInput.clear();
+            searchInput.sendKeys(searchKey);
+            System.out.println("[INFO] Đã nhập từ khóa '" + searchKey + "' vào trường tìm kiếm hệ thống.");
+            Thread.sleep(3000); // Chờ bộ lọc Ajax cập nhật giao diện và thu hẹp danh sách dòng xuống còn 1 bản ghi
+
+         // =================================================================
+            // PHASE 3: THỰC THI XOÁ BẢN GHI (DELETE USER VERIFICATION)
+            // =================================================================
+            System.out.println("[INFO] Khởi động tiến trình tương tác nút xóa dữ liệu.");
+
+            // 🔴 CẬP NHẬT CHUẨN XPATH: Nhắm chính xác vào thẻ icon thùng rác dựa theo ảnh tọa độ của bạn
+            WebElement deleteIcon = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//table[@id='tblUser']//tbody//tr[1]//i[contains(@class,'feather-trash-2')]")
+            ));
+            
+            // Ép thực thi lệnh click thông qua JavaScript chọc thẳng vào icon
+            js.executeScript("arguments[0].click();", deleteIcon);
+            System.out.println("[SUCCESS] Đã thực hiện nhấp chuẩn xác vào icon Thùng rác.");
+            Thread.sleep(2000);
+
+            // Xác nhận hành động xóa trên cửa sổ cảnh báo (Popup/SweetAlert)
+            try {
+                // Nhắm vào nút xác nhận xóa (Thường có class 'confirm', 'btn-primary' hoặc chứa chữ 'Xóa')
+                WebElement confirmDeleteBtn = shortWait.until(ExpectedConditions.elementToBeClickable(
+                    By.xpath("//button[contains(@class,'confirm')] | //button[contains(.,'Xóa')] | //button[contains(.,'Yes')] | //a[contains(@class,'btn-ok')]")
+                ));
+                js.executeScript("arguments[0].click();", confirmDeleteBtn);
+                System.out.println("[INFO] Đã bấm xác nhận đồng ý xóa trên Popup.");
+            } catch (Exception e) {
+                try {
+                    driver.switchTo().alert().accept();
+                    System.out.println("[INFO] Đã xác nhận đồng ý trên hộp thoại mặc định của trình duyệt.");
+                } catch (Exception ex) {
+                    System.out.println("[INFO] Không phát sinh cửa sổ xác nhận, hệ thống xử lý xóa trực tiếp.");
+                }
+            }
+
+            // Đo lường kết quả: Lắng nghe thông báo Toast Success báo trạng thái thành công
+            WebElement toastMessage = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.className("toast-success")
+            ));
+            System.out.println("[SUCCESS] Kịch bản kiểm thử tính năng Xóa người dùng hoàn tất. Kết quả: " + toastMessage.getText());
+            Thread.sleep(5000);
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Tiến trình kiểm thử bị gián đoạn tại bước: " + e.getMessage());
+        } finally {
+            // Giải phóng tài nguyên hệ thống, kết thúc phiên kiểm thử tự động
+            driver.quit();
+            System.out.println("[INFO] Đã đóng trình duyệt. Kết thúc phiên chạy tự động.");
+        }
+    }
+}
+

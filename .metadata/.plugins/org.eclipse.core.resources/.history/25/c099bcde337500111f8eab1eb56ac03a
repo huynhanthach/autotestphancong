@@ -1,0 +1,77 @@
+package update_test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+import java.time.Duration;
+
+public class UserManagementTest {
+
+    public static void main(String[] args) {
+        // ĐIỀN THẲNG TÀI KHOẢN VÀ MẬT KHẨU VÀO ĐÂY ĐỂ NÉ TOÀN BỘ LỖI THƯ VIỆN ĐỎ LÒM
+        String username = "thach.2174802010244@vanlanguni.vn"; 
+        String password = "Anthach12@2";
+
+        // 2. Khởi tạo Trình duyệt Chrome
+        WebDriver driver = new ChromeDriver();
+        driver.manage().window().maximize();
+        
+        // Tạo bộ đếm thời gian chờ thông minh tối đa 15 giây
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+
+        try {
+            // Bước 1: Truy cập trang web tại địa chỉ đăng nhập
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+
+            // Bước 2: Đăng nhập tài khoản VLU (Lấy từ file .env)
+            WebElement userField = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("username")));
+            userField.sendKeys(username);
+
+            // Sửa luôn thành By.id("password") viết thường theo chuẩn form đăng nhập thông thường
+            WebElement passwordField = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("password")));
+            passwordField.sendKeys(password);
+
+            WebElement loginButton = wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("button[type='submit']")));
+            loginButton.click();
+
+            // Chờ hệ thống đăng nhập thành công và chuyển hướng về trang chủ
+            wait.until(ExpectedConditions.urlContains("Home"));
+
+            // Bước 3: Chọn Người dùng trên thanh Menu bên trái Website
+            WebElement userMenu = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//span[contains(text(),'Người dùng')] | //a[contains(.,'Người dùng')]")));
+            userMenu.click();
+
+            // Bước 4: Tìm kiếm người dùng có vai trò là Bộ môn ở cột Role
+            WebElement searchInput = wait.until(ExpectedConditions.presenceOfElementLocated(By.cssSelector("input[type='search']")));
+            searchInput.sendKeys("Bộ môn");
+            
+            // Bước 5: Chọn vào biểu tượng cập nhật người dùng
+            WebElement editButton = wait.until(ExpectedConditions.elementToBeClickable(By.className("btn-edit")));
+            editButton.click();
+
+            // Bước 6: Nhập/Chọn dữ liệu ở hàng Role thành "Giảng viên"
+            WebElement roleDropdown = wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("Role")));
+            roleDropdown.click();
+            
+            WebElement optionGiangVien = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//option[text()='Giảng viên']")));
+            optionGiangVien.click();
+
+            // Bước 7: Chọn lưu
+            WebElement saveButton = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//button[contains(text(),'Lưu')]")));
+            saveButton.click();
+
+            // Kiểm tra kết quả: Hệ thống báo Cập nhật thành công
+            WebElement toastMessage = wait.until(ExpectedConditions.visibilityOfElementLocated(By.className("toast-success")));
+            System.out.println("Kết quả chạy tự động: " + toastMessage.getText());
+
+        } catch (Exception e) {
+            System.err.println("Lỗi trong quá trình chạy test: " + e.getMessage());
+        } finally {
+            // Đóng trình duyệt sau khi hoàn thành quy trình
+            driver.quit();
+        }
+    }
+}

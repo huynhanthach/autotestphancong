@@ -1,0 +1,107 @@
+package Login_Logout_test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Properties;
+
+public class Login_Logout_Test_NegaTest {
+
+    private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        loadConfig();
+        String username = prop.getProperty("VLU_USERNAME").trim();
+        String password = prop.getProperty("VLU_PASSWORD").trim();
+
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true);
+        options.addArguments("--remote-allow-origins=*");
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(60));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+
+        try {
+            // ================================================================
+            // PHASE 1: KIỂM THỬ CHỨC NĂNG ĐĂNG NHẬP (POSITIVE)
+            // ================================================================
+            System.out.println("[INFO] Bắt đầu Positive Test.");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+
+            WebElement vluLoginButton = wait.until(ExpectedConditions.elementToBeClickable(
+                    By.xpath("//a[contains(@href, 'Challenge')] | //button[contains(., 'Văn Lang')] | //a[contains(., 'Đăng nhập')]")));
+            vluLoginButton.click();
+
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0116"))).sendKeys(username);
+            driver.findElement(By.id("idSIButton9")).click();
+            Thread.sleep(2000);
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0118"))).sendKeys(password);
+            driver.findElement(By.id("idSIButton9")).click();
+
+            System.out.println("[WAIT] Đang chờ xác thực MFA...");
+            Thread.sleep(20000);
+
+            // ================================================================
+            // PHASE 2: KIỂM THỬ CHỨC NĂNG ĐĂNG XUẤT
+            // ================================================================
+            System.out.println("[INFO] Bắt đầu kiểm thử Đăng xuất.");
+            WebElement userDropdown = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@class,'dropdown-user')]")));
+            js.executeScript("arguments[0].click();", userDropdown);
+            
+            WebElement logoutButton = wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(.,'Đăng xuất')]")));
+            js.executeScript("arguments[0].click();", logoutButton);
+            wait.until(ExpectedConditions.urlContains("Login"));
+            System.out.println("[SUCCESS] Đăng xuất thành công.");
+
+            // ================================================================
+            // PHASE 3: NEGATIVE TEST (NHẬP SAI TÀI KHOẢN/MK)
+            // ================================================================
+            System.out.println("[INFO] Bắt đầu Negative Test với thông tin sai.");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+            
+            wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(@href, 'Challenge')]"))).click();
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0116"))).sendKeys("wrong_user@vanlanguni.edu.vn");
+            driver.findElement(By.id("idSIButton9")).click();
+            
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0118"))).sendKeys("WrongPassword123");
+            driver.findElement(By.id("idSIButton9")).click();
+
+            try {
+                WebElement errorMessage = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("passwordError")));
+                System.out.println("[SUCCESS] Negative Test thành công. Thông báo lỗi: " + errorMessage.getText());
+            } catch (Exception e) {
+                System.err.println("[FAIL] Negative Test thất bại: Không tìm thấy thông báo lỗi.");
+            }
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Quá trình kiểm thử bị gián đoạn: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            driver.quit();
+            System.out.println("[INFO] Đã kết thúc kiểm thử.");
+        }
+    }
+
+    private static void loadConfig() {
+        try {
+            FileInputStream fis = new FileInputStream("config.properties");
+            prop.load(fis);
+            fis.close();
+        } catch (IOException e) {
+            System.err.println("[ERROR] Không tìm thấy file config.properties.");
+        }
+    }
+}

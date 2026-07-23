@@ -1,0 +1,241 @@
+package Statistics_Management_Test;
+
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Properties;
+
+/**
+ * Kịch bản Kiểm thử Tự động: Thống kê số giờ quy đổi giảng viên.
+ * Luồng 1: Thống kê theo Học kỳ (Mặc định) -> Chọn học kỳ 777 -> Thu thập 3 Tab.
+ * Luồng 2: Chuyển sang Năm học -> Chọn năm học (2027 - 2030) -> Thu thập 3 Tab.
+ */
+public class Remuneration_Statistics_Test {
+
+    private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        
+        // =================================================================
+        // BƯỚC 1: KHỞI TẠO & CẤU HÌNH MÔI TRƯỜNG
+        // =================================================================
+        loadConfig();
+        String username = prop.getProperty("VLU_USERNAME").trim(); 
+        String password = prop.getProperty("VLU_PASSWORD").trim();  
+
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+
+        try {
+            // =================================================================
+            // GIAI ĐOẠN 1: XÁC THỰC TÀI KHOẢN (ĐĂNG NHẬP)
+            // =================================================================
+            System.out.println("[INFO] Bắt đầu luồng xác thực tài khoản...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+
+            WebElement vluLoginButton = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//a[contains(@href, 'Challenge')] | //button[contains(., 'Văn Lang')] | //a[contains(., 'Đăng nhập')] | //button[@type='submit']")
+            ));
+            vluLoginButton.click();
+
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0116"))).sendKeys(username);
+            wait.until(ExpectedConditions.elementToBeClickable(By.id("idSIButton9"))).click();
+            Thread.sleep(2000); 
+
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("i0118"))).sendKeys(password);
+            wait.until(ExpectedConditions.elementToBeClickable(By.id("idSIButton9"))).click();
+
+            System.out.println("[WAIT] Đang chờ phản hồi xác thực đa yếu tố (MFA)...");
+            Thread.sleep(20000); 
+
+            try { shortWait.until(ExpectedConditions.elementToBeClickable(By.id("idSIButton9"))).click(); } catch (Exception e) {}
+            try {
+                shortWait.until(ExpectedConditions.elementToBeClickable(By.xpath("//a[contains(text(),'Đăng nhập')] | //button[contains(text(),'Đăng nhập')] | //a[contains(@href,'Login')]"))).click();
+            } catch (Exception e) {}
+
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//span[contains(text(),'thach.')] | //*[contains(@class,'user-name')] | //a[contains(@class,'nav-link')]//span")));
+            System.out.println("[SUCCESS] Thiết lập phiên làm việc thành công.");
+            Thread.sleep(2000); 
+
+            // Điều hướng thẳng tới phân hệ Số giờ quy đổi giảng viên
+            System.out.println("[INFO] Điều hướng tới phân hệ Số giờ quy đổi...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Statistics/Remuneration"); 
+            Thread.sleep(3000);
+
+            // =================================================================
+            // LUỒNG XỬ LÝ 1: THỐNG KÊ THEO HỌC KỲ (777)
+            // =================================================================
+            System.out.println("\n========================================================");
+            System.out.println("LUỒNG 1: THỐNG KÊ THEO HỌC KỲ");
+            System.out.println("========================================================");
+
+            // VÁ LỖI: Bỏ qua bước chọn "Học kỳ" ở dropdown đầu tiên vì hệ thống đã chọn mặc định sẵn khi vào trang.
+            System.out.println("[INFO] Hệ thống mặc định chọn sẵn 'Học kỳ'. Tiến hành cấu hình bộ lọc con...");
+
+            // 1.1 Chọn Học kỳ -> 777
+            selectDropdown(wait, "select2-term-container", "777");
+            Thread.sleep(1500);
+
+            // 1.2 Chọn Ngành -> The Lampb of God
+            selectDropdown(wait, "select2-major-container", "The Lampb of God");
+            Thread.sleep(3000); // Chờ đồ thị render hoàn chỉnh
+
+            // Thu thập dữ liệu 3 Tab cho Học kỳ
+            extractAllTabsData(driver, wait);
+
+            // =================================================================
+            // LUỒNG XỬ LÝ 2: THỐNG KÊ THEO NĂM HỌC (2027 - 2030)
+            // =================================================================
+            System.out.println("\n========================================================");
+            System.out.println("LUỒNG 2: THỐNG KÊ THEO NĂM HỌC");
+            System.out.println("========================================================");
+
+            // 2.1 Click ô "Thống kê theo" để chuyển đổi sang -> Năm học
+            WebElement typeDropdown = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//span[@id='select2-type-container']/ancestor::span[contains(@class,'select2')] | //label[contains(.,'Thống kê theo')]/..//span[contains(@class,'select2')]")
+            ));
+            typeDropdown.click();
+            Thread.sleep(1000);
+            
+            WebElement optionTypeYear = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//ul[contains(@id,'results')]//li[text()='Năm học' or contains(.,'Năm học')]")
+            ));
+            optionTypeYear.click();
+            System.out.println("[SUCCESS] Đã hoán đổi trường nhập liệu sang Năm học.");
+            Thread.sleep(2500); // Chờ DOM thay đổi hoàn toàn giao diện
+
+            // 2.2 Chọn Năm học -> 2027 - 2030 (Xác định qua container Năm học động)
+            WebElement yearContainer = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//span[contains(@id,'year') or contains(@id,'namhoc') or contains(@id,'term')]/ancestor::span[contains(@class,'select2')]")
+            ));
+            yearContainer.click();
+            Thread.sleep(1000);
+            wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//ul[contains(@id,'results')]//li[contains(text(),'2027 - 2030')]"))).click();
+            System.out.println("[SUCCESS] Đã chọn Năm học: 2027 - 2030");
+            Thread.sleep(1500);
+
+            // 2.3 Chọn Ngành -> The Lampb of God
+            selectDropdown(wait, "select2-major-container", "The Lampb of God");
+            Thread.sleep(3000); // Chờ ma trận đồ thị render lại dữ liệu mới
+
+            // Thu thập dữ liệu 3 Tab cho Năm học
+            extractAllTabsData(driver, wait);
+
+        } catch (Exception e) {
+            System.err.println("[CRITICAL ERROR] Kịch bản kiểm thử bị gián đoạn: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            driver.quit();
+            System.out.println("[INFO] Đã đóng trình duyệt, giải phóng WebDriver.");
+        }
+    }
+
+    /**
+     * Hàm hỗ trợ tương tác nhanh với các hộp chọn Select2 thông qua ID container.
+     */
+    private static void selectDropdown(WebDriverWait wait, String containerId, String targetText) throws InterruptedException {
+        WebElement dropdown = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("//span[@id='" + containerId + "']/ancestor::span[contains(@class,'select2')] | //label[contains(.,'" + targetText + "')]/..//span[contains(@class,'select2')]")
+        ));
+        dropdown.click();
+        Thread.sleep(1000);
+        WebElement option = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("//ul[contains(@id,'results')]//li[text()='" + targetText + "' or contains(.,'" + targetText + "')]")
+        ));
+        option.click();
+        System.out.println("[SUCCESS] Đã chọn thuộc tính: " + targetText);
+    }
+
+    /**
+     * Phương thức nâng cao: Duyệt tuần tự qua 3 Tab, ép thời gian chờ và trích xuất thông tin chi tiết của bảng biểu.
+     */
+    private static void extractAllTabsData(WebDriver driver, WebDriverWait wait) throws InterruptedException {
+        // --- TAB 1: BIỂU ĐỒ ---
+        System.out.println("\n--- [DỮ LIỆU TAB: BIỂU ĐỒ] ---");
+        driver.findElement(By.xpath("//a[contains(.,'Biểu đồ')] | //li[contains(.,'Biểu đồ')]")).click();
+        Thread.sleep(1500);
+        try {
+            WebElement infoText = driver.findElement(By.xpath("//*[contains(text(),'Số giảng viên:') or contains(.,'Tổng số giờ')]"));
+            System.out.println("Thông số chung: " + infoText.getText().trim());
+        } catch (Exception e) {
+            System.out.println("[INFO] Không tìm thấy dòng text tổng hợp của biểu đồ.");
+        }
+
+        // --- TAB 2: BẢNG BIỂU ---
+        System.out.println("\n--- [DỮ LIỆU TAB: BẢNG BIỂU] ---");
+        WebElement tableTab = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("//a[contains(.,'Bảng biểu')] | //li[contains(.,'Bảng biểu')]")
+        ));
+        tableTab.click();
+        
+        // Chờ 2.5 giây cố định để DataTables kết xuất DOM đầy đủ sau hiệu ứng ẩn/hiện của Tab
+        Thread.sleep(2500); 
+        
+        // Quét chính xác table nằm trong Tab đang Active hiển thị để tránh lấy nhầm dữ liệu trống
+        List<WebElement> rows = driver.findElements(By.xpath("//div[contains(@class,'tab-pane') and contains(@class,'active')]//table//tbody//tr | //table[contains(@class,'table')]//tbody//tr"));
+        
+        if (rows.isEmpty() || (rows.size() == 1 && (rows.get(0).getText().contains("No data") || rows.get(0).getText().isEmpty()))) {
+            System.out.println("[INFO] Tab Bảng biểu trống hoặc đang tải dữ liệu.");
+        } else {
+            System.out.println("Tìm thấy " + rows.size() + " hàng dữ liệu (In tối đa 5 dòng):");
+            for (int i = 0; i < Math.min(rows.size(), 5); i++) {
+                System.out.println(" Hàng " + (i + 1) + ": " + rows.get(i).getText().replace("\n", " | ").trim());
+            }
+        }
+
+        // --- TAB 3: CHI TIẾT ---
+        System.out.println("\n--- [DỮ LIỆU TAB: CHI TIẾT] ---");
+        WebElement detailTab = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("//a[contains(.,'Chi tiết')] | //li[contains(.,'Chi tiết')]")
+        ));
+        detailTab.click();
+        
+        // Chờ 2.5 giây cố định để đồng bộ dữ liệu Chi tiết
+        Thread.sleep(2500);
+        List<WebElement> details = driver.findElements(By.xpath("//div[contains(@class,'tab-pane') and contains(@class,'active')]//table//tbody//tr | //div[contains(@class,'detail')]//table//tbody//tr"));
+        
+        if (details.isEmpty() || (details.size() == 1 && (details.get(0).getText().contains("No data") || details.get(0).getText().isEmpty()))) {
+            System.out.println("[INFO] Tab Chi tiết trống hoặc chưa có bản ghi dữ liệu.");
+        } else {
+            System.out.println("Tìm thấy " + details.size() + " hàng dữ liệu (In tối đa 5 dòng):");
+            for (int i = 0; i < Math.min(details.size(), 5); i++) {
+                System.out.println(" Bản ghi " + (i + 1) + ": " + details.get(i).getText().replace("\n", " | ").trim());
+            }
+        }
+        System.out.println("--------------------------------------------------------");
+    }
+
+    private static void loadConfig() {
+        try {
+            FileInputStream fis = new FileInputStream("config.properties");
+            prop.load(fis);
+            fis.close();
+            System.out.println("[INFO] Nạp cấu hình hệ thống toàn cục thành công.");
+        } catch (IOException e) {
+            try {
+                FileInputStream fis = new FileInputStream("src/config.properties");
+                prop.load(fis);
+                fis.close();
+            } catch (IOException ex) {
+                System.err.println("[FATAL] Lỗi cấu hình: Không tìm thấy tập tin 'config.properties'.");
+            }
+        }
+    }
+}
