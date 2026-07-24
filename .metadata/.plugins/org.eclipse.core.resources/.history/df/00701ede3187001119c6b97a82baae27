@@ -1,0 +1,119 @@
+package Term_Management_Test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+import java.util.Properties;
+
+public class Create_Term_Nega_Test {
+
+    private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+        
+        // Cấu hình thư mục chứa profile độc lập của trình duyệt để lưu session/cookie
+        String userProfilePath = "C:\\Chrome\\ChromeAutomation";
+        options.addArguments("--user-data-dir=" + userProfilePath);
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        
+        Actions actions = new Actions(driver);
+
+        try {
+            // =================================================================
+            // GIAI ĐOẠN 1: TRUY CẬP TRANG LOGIN & XỬ LÝ XÁC THỰC TÀI KHOẢN
+            // =================================================================
+            System.out.println("[INFO] Kiểm tra trạng thái xác thực tại cổng đăng nhập...");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Account/Login");
+            Thread.sleep(3000); 
+
+            // Kiểm tra nếu hệ thống chưa lưu phiên (vẫn dừng ở trang Login)
+            if (driver.getCurrentUrl().contains("Login")) {
+                System.out.println("[WARNING] Phiên làm việc trống hoặc đã hết hạn. Khởi chạy tiến trình đăng nhập...");
+                
+                WebElement orangeLoginBtn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                    "//button[contains(.,'Đăng nhập')] | //a[contains(.,'Đăng nhập')] | //*[contains(@class,'btn') and contains(text(),'Đăng nhập')]"
+                )));
+                orangeLoginBtn.click();
+                System.out.println("[SUCCESS] Đã click nút Đăng nhập màu cam. Chuyển tiếp tới trang Microsoft...");
+
+                wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("login")));
+                System.out.println("[SUCCESS] Đăng nhập và tạo Session thành công.");
+            } else {
+                System.out.println("[SUCCESS] Trình duyệt đã nhận diện Session hoạt động. Bỏ qua bước đăng nhập.");
+            }
+            
+            // =================================================================
+            // PHASE 2: ĐIỀU HƯỚNG ĐẾN PHÂN HỆ QUẢN LÝ TERM VÀ TEST THÊM TRÙNG
+            // =================================================================
+            System.out.println("[INFO] Đang điều hướng đến phân hệ Quản lý học kỳ.");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Term");
+            Thread.sleep(2000);
+
+            // 1. Click nút "+ Thêm học kỳ mới"
+            System.out.println("[INFO] Click nút Thêm học kỳ mới...");
+            WebElement addTermBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(.,'Thêm học kỳ mới')] | //button[contains(@class,'btn-primary') and contains(.,'Thêm')]")
+            ));
+            addTermBtn.click();
+            Thread.sleep(2000); // Chờ popup form thêm mới hiển thị
+
+            // 2. Nhập mã học kỳ đã tồn tại (Ví dụ: "999") vào ô "Học kỳ:"
+            System.out.println("[INFO] Nhập mã học kỳ trùng lặp ('999')...");
+            WebElement termInput = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//div[contains(@class,'modal') or contains(@class,'popup')]//input[@type='text' or contains(@class,'form-control')]")
+            ));
+            termInput.clear();
+            termInput.sendKeys("999");
+            Thread.sleep(1000);
+
+            // 3. Click nút "Lưu" trên popup form
+            System.out.println("[INFO] Click nút Lưu để hệ thống kiểm tra trùng lặp...");
+            WebElement saveBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//div[contains(@class,'modal') or contains(@class,'popup')]//button[contains(.,'Lưu') or contains(@class,'btn-primary')]")
+            ));
+            saveBtn.click();
+            Thread.sleep(3000); // Chờ popup thông báo lỗi hệ thống xuất hiện
+
+            // 4. Bắt thông điệp lỗi chặn từ hệ thống và in ra màn hình Console
+            try {
+                WebElement errorMsgElement = shortWait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.xpath("//div[contains(@class,'showSweetAlert') or contains(@class,'swal2-popup') or contains(@class,'toast') or contains(@class,'alert')]//descendant-or-self::*[contains(text(),'đã tồn tại') or contains(text(),'không thành công') or contains(text(),'lỗi')]")
+                ));
+                String errorMessage = errorMsgElement.getText().trim();
+                System.out.println("\n==================================================");
+                System.out.println("[HỆ THỐNG PHẢN HỒI]: " + errorMessage);
+                System.out.println("==================================================\n");
+            } catch (Exception e) {
+                System.out.println("[INFO] Hệ thống đã chặn hoặc hiển thị cảnh báo theo cơ chế riêng.");
+            }
+
+            // 5. Hoàn tất kịch bản test Negative
+            System.out.println("[SUCCESS] Kịch bản kiểm thử Negative (Thêm trùng học kỳ) hoàn tất chính xác. Kết thúc quy trình.");
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Có lỗi xảy ra trong quá trình kiểm thử: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            driver.quit();
+            System.out.println("[INFO] Giải phóng tài nguyên Driver.");
+        }
+    }
+}

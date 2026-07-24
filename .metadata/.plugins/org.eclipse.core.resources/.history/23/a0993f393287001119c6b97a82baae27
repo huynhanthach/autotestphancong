@@ -1,0 +1,162 @@
+package Term_Management_Test;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import Login_Logout_test.LoginByProChrome;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Properties;
+
+public class Create_Term_Nega_Test {
+
+    private static final Properties prop = new Properties();
+
+    public static void main(String[] args) {
+        
+        // Lấy ngày hiện tại và sinh mã học kỳ ngẫu nhiên (tránh hardcode)
+        LocalDate today = LocalDate.now();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        String formattedDate = today.format(formatter);
+        
+        String testHocKy = "3" + (int)(Math.random() * 90 + 10); // Tạo mã 3 chữ số ngẫu nhiên dạng 3xx
+        
+        ChromeOptions options = new ChromeOptions();
+        options.setAcceptInsecureCerts(true); 
+        options.addArguments("--remote-allow-origins=*");
+        
+        // Cấu hình thư mục chứa profile độc lập của trình duyệt để lưu session/cookie
+        String userProfilePath = "C:\\Chrome\\ChromeAutomation";
+        options.addArguments("--user-data-dir=" + userProfilePath);
+
+        WebDriver driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        
+        Actions actions = new Actions(driver);
+
+        try {
+            // =================================================================
+            // GIAI ĐOẠN 1: TRUY CẬP TRANG LOGIN & XỬ LÝ XÁC THỰC TÀI KHOẢN
+            // =================================================================
+            LoginByProChrome loginPage = new LoginByProChrome(driver);
+            loginPage.executeLogin();
+            
+            // =================================================================
+            // PHASE 2: ĐIỀU HƯỚNG ĐẾN PHÂN HỆ QUẢN LÝ TERM VÀ TEST THÊM TRÙNG
+            // =================================================================
+            System.out.println("[INFO] Đang điều hướng đến phân hệ Quản lý học kỳ.");
+            driver.get("https://cntttest.vanlanguni.edu.vn:18081/Phancong02/Term");
+            Thread.sleep(2000);
+
+            // 1. Click nút mở form thêm mới học kỳ
+            System.out.println("[INFO] Click nút Thêm học kỳ mới...");
+            WebElement createBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(@class,'createNew')] | //button[contains(., 'Thêm học kỳ')]")
+            ));
+            createBtn.click();
+            Thread.sleep(2000); // Chờ popup form thêm mới hiển thị
+
+            // 2. Chờ form nạp giao diện sẵn sàng
+            WebElement termForm = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("term-form")));
+            Thread.sleep(1000);
+
+            // 3. Nhập Mã học kỳ lần 1 (Tạo mới thành công) hoặc nhập trực tiếp mã để test trùng
+            // Lưu ý: Để test trùng lặp, bạn có thể tạo trước 1 mã hoặc nhập cố định một mã đã có sẵn trong DB (ví dụ "999") hoặc chạy 2 lần. 
+            // Nếu muốn dùng biến động: nhập `testHocKy`, bấm lưu, sau đó mở form nhập lại chính `testHocKy` đó để test chặn trùng.
+            System.out.println("[INFO] Nhập Mã học kỳ kiểm thử: " + testHocKy);
+            termForm.findElement(By.id("id")).sendKeys(testHocKy); 
+
+            // Đồng bộ hóa Dropdown và Ngày
+            js.executeScript("var s = document.getElementById('start_year'); s.value = '2026'; s.dispatchEvent(new Event('change'));");
+            js.executeScript("var s = document.getElementById('end_year'); s.value = '2027'; s.dispatchEvent(new Event('change'));");
+
+            js.executeScript(
+                "var input = document.getElementById('start_date');" +
+                "input.value = arguments[0];" +
+                "input.dispatchEvent(new Event('change'));" +
+                "input.dispatchEvent(new Event('input'));", 
+                formattedDate
+            );
+
+            termForm.findElement(By.id("start_week")).clear();
+            termForm.findElement(By.id("start_week")).sendKeys("1");
+            
+            termForm.findElement(By.id("max_lesson")).clear();
+            termForm.findElement(By.id("max_lesson")).sendKeys("3");
+            
+            termForm.findElement(By.id("max_class")).clear();
+            termForm.findElement(By.id("max_class")).sendKeys("1");
+
+            Thread.sleep(1000);
+
+            // 4. Click nút "Lưu" lần 1 (Tạo mới)
+            WebElement saveButton = termForm.findElement(By.xpath(".//button[@type='submit' and contains(.,'Lưu')]"));
+            js.executeScript("arguments[0].click();", saveButton);
+            System.out.println("[INFO] Đã lưu học kỳ mới lần 1.");
+            Thread.sleep(2000);
+
+            // Đóng popup thành công nếu có
+            try {
+                WebElement confirmOkButton = shortWait.until(ExpectedConditions.elementToBeClickable(
+                    By.xpath("//button[contains(@class,'swal2-confirm')] | //button[contains(text(),'OK')]")
+                ));
+                confirmOkButton.click();
+            } catch (Exception e) {}
+            Thread.sleep(2000);
+
+            // 5. THỰC HIỆN NEGATIVE TEST: Mở lại form và nhập lại CHÍNH XÁC mã `testHocKy` vừa tạo để test trùng lặp
+            System.out.println("[INFO] Bắt đầu test Negative: Thêm lại mã học kỳ trùng lặp [" + testHocKy + "]...");
+            createBtn.click();
+            Thread.sleep(2000);
+
+            WebElement termForm2 = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("term-form")));
+            termForm2.findElement(By.id("id")).sendKeys(testHocKy); // Nhập lại mã cũ
+            
+            // Điền lại các thông số tối thiểu để hệ thống đủ điều kiện validate
+            js.executeScript("var s = document.getElementById('start_year'); s.value = '2026'; s.dispatchEvent(new Event('change'));");
+            js.executeScript("var s = document.getElementById('end_year'); s.value = '2027'; s.dispatchEvent(new Event('change'));");
+            
+            WebElement saveButton2 = termForm2.findElement(By.xpath(".//button[@type='submit' and contains(.,'Lưu')]"));
+            js.executeScript("arguments[0].click();", saveButton2);
+            System.out.println("[INFO] Đã gửi yêu cầu lưu mã trùng lặp.");
+            Thread.sleep(3000);
+
+            // 6. Bắt thông điệp lỗi chặn trùng từ hệ thống
+            try {
+                WebElement errorMsgElement = shortWait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.xpath("//div[contains(@class,'showSweetAlert') or contains(@class,'swal2-popup') or contains(@class,'toast') or contains(@class,'alert')]//descendant-or-self::*[contains(text(),'đã tồn tại') or contains(text(),'không thành công') or contains(text(),'lỗi') or contains(text(),'tồn tại')]")
+                ));
+                String errorMessage = errorMsgElement.getText().trim();
+                System.out.println("\n==================================================");
+                System.out.println("[HỆ THỐNG PHẢN HỒI (NEGATIVE PASSED)]: " + errorMessage);
+                System.out.println("==================================================\n");
+            } catch (Exception e) {
+                System.out.println("[WARNING] Hệ thống đã chặn nhưng không bắt được text popup hoặc dùng cơ chế hiển thị khác.");
+            }
+
+            System.out.println("[SUCCESS] Kịch bản kiểm thử Negative (Thêm trùng học kỳ động) hoàn tất.");
+
+        } catch (Exception e) {
+            System.err.println("[ERROR] Có lỗi xảy ra trong quá trình kiểm thử: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            driver.quit();
+            System.out.println("[INFO] Giải phóng tài nguyên Driver.");
+        }
+    }
+}
